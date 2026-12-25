@@ -39,6 +39,11 @@ class SampleTest {
         waitFor("will not be charged twice")
         screen.onNodeWithText("Pay").performClick()
         waitFor("Paid 100.03")
+
+        screen.onNode(hasText("Amount in baht") and hasSetTextAction()).performTextReplacement("50.03")
+        screen.onNodeWithText("Pay").performClick()
+        waitFor("will not be charged twice")
+        screen.onNodeWithText("Paid 100.03 ฿").assertDoesNotExist()
     }
 
     @Test

@@ -7,7 +7,6 @@ import com.oakstack.paymentsdk.Baht
 import com.oakstack.paymentsdk.Payment
 import com.oakstack.paymentsdk.PaymentMethod
 import com.oakstack.paymentsdk.PaymentRefusedException
-import com.oakstack.paymentsdk.PaymentStatus
 import com.oakstack.paymentsdk.Payments
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,11 +37,9 @@ class Checkout(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<CheckoutState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            // The sandbox lives in memory: after a restart it has forgotten its charges.
-            payments.unfinished().lastOrNull { it.status == PaymentStatus.Pending }?.let(::follow)
-            refresh()
-        }
+        // A real app also calls payments.unfinished() here and watches what it finds. The sandbox lives in
+        // memory and has forgotten its charges after a restart, so there is nothing to wait for.
+        viewModelScope.launch { refresh() }
     }
 
     fun pay(amount: String, method: SampleMethod) {
@@ -51,7 +48,8 @@ class Checkout(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = "Enter an amount like 199.50") }
             return
         }
-        _state.update { it.copy(busy = true, error = null) }
+        watching?.cancel()
+        _state.update { it.copy(current = null, busy = true, error = null) }
         viewModelScope.launch {
             val error = try {
                 follow(payments.start(reference, baht, method.payment))
@@ -72,7 +70,6 @@ class Checkout(app: Application) : AndroidViewModel(app) {
     }
 
     private fun follow(payment: Payment) {
-        watching?.cancel()
         watching = viewModelScope.launch {
             payments.watch(payment.reference).collect { latest ->
                 _state.update { it.copy(current = latest) }

@@ -52,6 +52,12 @@ import com.oakstack.paymentsdk.promptpay.PromptPay
 import com.oakstack.paymentsdk.promptpay.PromptPayTarget
 import com.oakstack.paymentsdk.promptpay.QrBitmap
 
+private val COLORS = lightColorScheme(
+    primary = Color(0xFF0B3D59),
+    secondaryContainer = Color(0xFFCFE5F2),
+    surfaceContainerHighest = Color(0xFFE6EEF3),
+)
+
 class SampleActivity : ComponentActivity() {
     private val checkout by viewModels<Checkout>()
 
@@ -59,7 +65,7 @@ class SampleActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(lightColorScheme(primary = Color(0xFF0B3D59), secondaryContainer = Color(0xFFCFE5F2))) {
+            MaterialTheme(COLORS) {
                 Column(
                     Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
