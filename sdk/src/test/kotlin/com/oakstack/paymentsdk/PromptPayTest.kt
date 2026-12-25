@@ -1,5 +1,6 @@
 package com.oakstack.paymentsdk
 
+import android.graphics.Color
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -14,6 +15,7 @@ import com.oakstack.paymentsdk.promptpay.QrBitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -106,6 +108,9 @@ class PromptPayTest {
         val wrong = mapOf(
             "US dollar" to "000201010211${receiver}5802TH5303840",
             "two receivers" to "000201010211$receiver${receiver}5802TH5303764",
+            "a person and a biller" to "000201010211${receiver}30450016A000000677010112011509940001655010002021A5802TH5303764",
+            "a phone and a national ID" to
+                "00020101021129540016A000000677010111011300668012345670213123456789012" + "15802TH5303764",
             "another scheme" to "00020101021129370016A00000000000000001130066801234567" + "5802TH5303764",
             "length beyond the end" to "000201010211${receiver}5802TH53037645499100.00",
             "negative amount" to "000201010211${receiver}5802TH53037645405-1.00",
@@ -127,6 +132,12 @@ class PromptPayTest {
             mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE)),
         )
         assertEquals(payload, scanned.text)
+
+        // The corner square is 7 modules wide, the white margin has to have 4.
+        fun black(x: Int, y: Int) = pixels[y * 480 + x] == Color.BLACK
+        val margin = (0 until 480).first { black(it, it) }
+        val corner = (margin until 480).takeWhile { black(it, margin) }.size
+        assertTrue("$margin pixels beside $corner", margin >= corner * 4 / 7)
     }
 
     @Test

@@ -23,6 +23,8 @@ import kotlin.time.TimeSource
  * Starts payments and follows them until they are decided. Every payment is written to the database
  * before anything is sent, so that one that was interrupted (no network, app killed) can be taken up
  * again with [unfinished] and [watch].
+ *
+ * Keep one instance per process: it is what makes two taps on "Pay" wait for each other.
  */
 public class Payments internal constructor(
     private val gateway: PaymentGateway,
@@ -39,7 +41,8 @@ public class Payments internal constructor(
 
     /**
      * Safe to call again with the same [reference], after an error or a double tap: a payment that
-     * already has a charge is returned as it is.
+     * already has a charge is returned as it is, also a failed one: a new attempt after `Failed` or
+     * `Expired` needs a new reference.
      *
      * @throws PaymentRefusedException nothing was charged; correct the input and call again
      * @throws IOException the outcome is not known; call again, or [watch] the reference

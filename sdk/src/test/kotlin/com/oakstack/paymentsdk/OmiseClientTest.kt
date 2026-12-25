@@ -6,6 +6,7 @@ import com.oakstack.paymentsdk.omise.OmiseClient
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.Credentials
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,6 +91,18 @@ class OmiseClientTest {
         answer(200, """{"object":"token","id":"../charges"}""")
         repeat(4) { assertThrows(IOException::class.java) { credential(card) } }
         assertEquals("no request is repeated", 5, server.requestCount)
+    }
+
+    @Test
+    fun `card data is sent once, also when the connection breaks before the answer`() {
+        val client = client()
+        val good = """{"object":"token","id":"tokn_test_1"}"""
+        answer(200, good)
+        runBlocking { client.credentialFor(card, price) } // Leaves a connection that OkHttp would use again.
+        server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build())
+        answer(200, good)
+        assertThrows(IOException::class.java) { runBlocking { client.credentialFor(card, price) } }
+        assertEquals(2, server.requestCount)
     }
 
     @Test

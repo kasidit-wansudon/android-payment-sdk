@@ -38,6 +38,7 @@ class PaymentsTest {
         private val history = PaymentHistory(app, "test.db")
         val payments = payments(history, test)
         var online = true
+        var refusal: PaymentRefusedException? = null
         var created = 0
         var asked = mutableListOf<Long>()
         var disguise: (Charge) -> Charge = { it }
@@ -50,6 +51,7 @@ class PaymentsTest {
         override suspend fun createCharge(request: ChargeRequest): Charge {
             delay(1.seconds)
             if (!online) throw IOException("offline")
+            refusal?.let { throw it }
             created++
             return disguise(sandbox.createCharge(request))
         }
@@ -92,6 +94,8 @@ class PaymentsTest {
         val taps = List(10) { test.async { payments.start("order-1", baht("20"), card) } }.awaitAll()
         assertEquals(1, created)
         assertEquals(1, taps.map { it.chargeId }.distinct().size)
+        online = false
+        assertEquals("known already, needs no network", taps.first(), payments.start("order-1", baht("20"), card))
     }
 
     @Test
@@ -163,6 +167,8 @@ class PaymentsTest {
         refuses<UntrustedChargeException> { payments.start("b", baht("100"), card) }
         disguise = { it.copy(qr = PaymentQr.Image("http://example.com/qr.png")) }
         refuses<UntrustedChargeException> { payments.start("c", baht("100"), card) }
+        disguise = { it.copy(status = PaymentStatus.Started) }
+        refuses<UntrustedChargeException> { payments.start("c", baht("100"), card) }
         disguise = { it.copy(authorizeUrl = "https://pay.omise.co/payments/x/authorize") }
         val intent = payments.start("d", baht("100"), card).authorizationIntent()!!
         assertEquals("pay.omise.co", intent.data!!.host)
@@ -174,6 +180,9 @@ class PaymentsTest {
         refuses<IllegalArgumentException> { payments.start("a", baht("19.99"), card) }
         refuses<IllegalArgumentException> { payments.start("a", baht("50000.01"), PaymentMethod.TrueMoneyApp) }
         refuses<IllegalArgumentException> { payments.start("a", baht("100000.01"), PaymentMethod.TrueMoneyWallet("0812345678")) }
+        for (method in listOf(PaymentMethod.PromptPay, card)) {
+            refuses<IllegalArgumentException> { payments.start("a", baht("150000.01"), method) }
+        }
         refuses<IllegalArgumentException> { payments.start("a b", baht("100"), card) }
         val wrongCard = PaymentMethod.Card("4242424242424241", "A", YearMonth.of(2030, 1), "123")
         val error = refuses<IllegalArgumentException> { payments.start("a", baht("100"), wrongCard) }
@@ -187,6 +196,10 @@ class PaymentsTest {
 
     @Test
     fun `after a refusal the customer can choose another method for the same order`() = shop {
+        refusal = PaymentRefusedException("invalid_card", "number is invalid")
+        assertEquals("invalid_card", refuses<PaymentRefusedException> { payments.start("order-1", baht("100"), card) }.code)
+        assertEquals(PaymentStatus.Started, payments.unfinished().single().status)
+        refusal = null
         online = false
         refuses<IOException> { payments.start("order-1", baht("100"), card) }
         online = true

@@ -21,7 +21,7 @@ imageView.setImageBitmap(QrBitmap.render(payload, sizePx = 600))
 **The code cannot tell you whether somebody paid.** Only the receiving bank knows that.
 
 `PromptPay.decode(text)` reads a scanned code. It checks the CRC, the currency, the check digit of
-national IDs, and refuses codes that name a receiver twice.
+national IDs, and refuses codes that name two receivers.
 
 ## 2. A payment that reports its result
 
@@ -49,7 +49,8 @@ return the existing charge.**
 What the SDK takes care of:
 
 - **Nobody pays twice.** A payment is written to SQLite before anything is sent. Ten taps on "Pay" or a
-  new try after a lost answer lead to one charge.
+  new try after a lost answer lead to one charge. Keep one `Payments` per process, and use a new reference
+  for a new attempt after `Failed` or `Expired`.
 - **No answer is not a failure.** Without network the payment stays open. After the app was killed,
   `payments.unfinished()` lists what still has to be watched.
 - **A decision is final.** A late "pending" does not overwrite "successful".

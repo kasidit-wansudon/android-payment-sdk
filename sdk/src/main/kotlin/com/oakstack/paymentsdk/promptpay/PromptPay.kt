@@ -122,6 +122,8 @@ public object PromptPay {
         val fields = parse(body.dropLast(4))
         if (fields["00"] != "01") invalid("this is not a payment QR code")
         if (fields["53"] != BAHT) invalid("the currency is not baht")
+        // Two receivers in one code: which one a bank app takes is anybody's guess.
+        if ("29" in fields && "30" in fields) invalid("the code names two receivers")
         val target = fields["29"]?.let(::readAccount) ?: fields["30"]?.let(::readBiller)
             ?: invalid("this code is not for PromptPay")
         val amount = fields["54"]?.let { Baht.parse(it) ?: invalid("the amount cannot be read") }
@@ -131,6 +133,7 @@ public object PromptPay {
     private fun readAccount(template: String): PromptPayTarget {
         val fields = parse(template)
         if (fields["00"] != TRANSFER) invalid("this code is not for PromptPay")
+        if (fields.keys.count { it in "01".."04" } > 1) invalid("the code names two receivers")
         return checked {
             val phone = fields[PromptPayTarget.KIND_PHONE]
             val nationalId = fields[PromptPayTarget.KIND_NATIONAL_ID]
@@ -170,7 +173,6 @@ public object PromptPay {
             if (head.length < 4 || !head.all(PromptPayTarget::isDigit)) invalid("the code is damaged")
             val end = at + 4 + head.drop(2).toInt()
             if (end > text.length) invalid("the code is damaged")
-            // Two receivers in one code: which one a bank app takes is anybody's guess.
             if (fields.put(head.take(2), text.substring(at + 4, end)) != null) invalid("the code names a field twice")
             at = end
         }
