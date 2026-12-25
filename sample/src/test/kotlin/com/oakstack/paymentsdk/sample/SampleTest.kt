@@ -1,5 +1,6 @@
 package com.oakstack.paymentsdk.sample
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -44,6 +45,21 @@ class SampleTest {
         screen.onNodeWithText("Pay").performClick()
         waitFor("will not be charged twice")
         screen.onNodeWithText("Paid 100.03 ฿").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a lost payment is not made twice when another amount was tried in between`() {
+        fun payWith(amount: String) {
+            screen.onNode(hasText("Amount in baht") and hasSetTextAction()).performTextReplacement(amount)
+            screen.onNodeWithText("Pay").performClick()
+        }
+        payWith("70.03")
+        waitFor("will not be charged twice")
+        payWith("5")
+        waitFor("20 to")
+        payWith("70.03")
+        waitFor("Waiting for 70.03")
+        screen.onAllNodes(hasText("70.03 ฿   promptpay", substring = true)).assertCountEquals(1)
     }
 
     @Test

@@ -31,8 +31,11 @@ class Checkout(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(CheckoutState())
     private var watching: Job? = null
 
-    /** Stays the same until a charge exists, so that trying again cannot pay twice. */
-    private var reference = newReference()
+    /**
+     * Another amount is another order here. An order keeps its reference until its charge exists, so that
+     * trying again cannot pay twice, whatever was typed in between.
+     */
+    private val references = HashMap<Baht, String>()
 
     val state: StateFlow<CheckoutState> = _state.asStateFlow()
 
@@ -50,18 +53,17 @@ class Checkout(app: Application) : AndroidViewModel(app) {
         }
         watching?.cancel()
         _state.update { it.copy(current = null, busy = true, error = null) }
+        val reference = references.getOrPut(baht) { "demo-" + UUID.randomUUID().toString().take(8) }
         viewModelScope.launch {
             val error = try {
                 follow(payments.start(reference, baht, method.payment))
-                reference = newReference()
+                references -= baht
                 null
             } catch (e: PaymentRefusedException) {
                 "Refused: ${e.message}"
             } catch (_: IOException) {
                 "The answer got lost. Press Pay again; it will not be charged twice."
             } catch (e: IllegalArgumentException) {
-                // Another amount is another order.
-                reference = newReference()
                 e.message
             }
             _state.update { it.copy(busy = false, error = error) }
@@ -82,8 +84,6 @@ class Checkout(app: Application) : AndroidViewModel(app) {
         val latest = payments.history(limit = 20)
         _state.update { it.copy(history = latest) }
     }
-
-    private fun newReference() = "demo-" + UUID.randomUUID().toString().take(8)
 }
 
 enum class SampleMethod(val label: String) {
