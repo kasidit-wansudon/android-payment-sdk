@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Payment sandbox</string>
+    <style name="Theme.Sample" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
